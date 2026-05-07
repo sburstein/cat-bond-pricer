@@ -39,10 +39,21 @@ CREATE TABLE IF NOT EXISTS cat_bonds (
 class Warehouse:
     """Thin wrapper around DuckDB for cat bond storage."""
 
-    def __init__(self, db_path: Optional[Path] = None):
-        self.db_path = db_path or DEFAULT_DB_PATH
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self.conn = duckdb.connect(str(self.db_path))
+    def __init__(self, db_path: Optional[Path] = None, in_memory: bool = False):
+        """Initialize warehouse.
+
+        Args:
+            db_path: Path to DuckDB file. Ignored if in_memory=True.
+            in_memory: If True, use an ephemeral in-memory database (useful for tests).
+        """
+        self.in_memory = in_memory
+        if in_memory:
+            self.db_path = None
+            self.conn = duckdb.connect(":memory:")
+        else:
+            self.db_path = db_path or DEFAULT_DB_PATH
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+            self.conn = duckdb.connect(str(self.db_path))
         self._ensure_table()
 
     def _ensure_table(self) -> None:
@@ -96,6 +107,24 @@ class Warehouse:
             """,
             [start_date, end_date],
         ).df()
+
+    def delete_bond(self, deal_name: str, issue_date: str) -> bool:
+        """Delete a bond by its primary key (deal_name, issue_date).
+
+        Args:
+            deal_name: Bond deal name.
+            issue_date: Issue date as YYYY-MM-DD string.
+
+        Returns:
+            True if a row was deleted, False if no matching row found.
+        """
+        before = self.count()
+        self.conn.execute(
+            "DELETE FROM cat_bonds WHERE deal_name = ? AND issue_date = ?",
+            [deal_name, issue_date],
+        )
+        after = self.count()
+        return after < before
 
     def count(self) -> int:
         """Return total number of bonds in warehouse."""

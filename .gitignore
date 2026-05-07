@@ -11,9 +11,10 @@ build/
 venv/
 env/
 
-# DuckDB
+# DuckDB (except sample data)
 *.duckdb
 *.duckdb.wal
+!data/sample_bonds.duckdb
 
 # Data files
 data/*.pdf

@@ -11,9 +11,11 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from catbond.models import CatBond, Peril, TriggerType
-from catbond.warehouse import Warehouse
+from catbond.warehouse import Warehouse, DEFAULT_DB_PATH
 from catbond.regression import run_regression, RegressionOutput
 from catbond.calculator import fair_value_spread, spread_sensitivity
+
+SAMPLE_DB_PATH = Path(__file__).resolve().parents[1] / "data" / "sample_bonds.duckdb"
 
 st.set_page_config(
     page_title="Cat Bond Pricer",
@@ -128,6 +130,33 @@ if page == "Upload PDF":
 elif page == "Warehouse":
     st.header("Bond Warehouse")
 
+    # Load sample data button
+    if SAMPLE_DB_PATH.exists():
+        if st.button("Load Sample Data (30 bonds)"):
+            sample_wh = Warehouse(db_path=SAMPLE_DB_PATH)
+            sample_df = sample_wh.query_all()
+            sample_wh.close()
+            for _, row in sample_df.iterrows():
+                bond = CatBond(
+                    deal_name=row["deal_name"],
+                    issuer=row["issuer"],
+                    sponsor=row["sponsor"],
+                    peril=row["peril"],
+                    territory=row["territory"],
+                    trigger_type=row["trigger_type"],
+                    attachment_prob=row["attachment_prob"],
+                    exhaustion_prob=row["exhaustion_prob"],
+                    expected_loss=row["expected_loss"],
+                    coupon_spread=row["coupon_spread"],
+                    multiple=row["multiple"],
+                    issue_date=row["issue_date"],
+                    maturity=row["maturity"],
+                    size_millions=row["size_millions"],
+                )
+                warehouse.insert_bond(bond)
+            st.success(f"Loaded sample data. Total bonds: {warehouse.count()}")
+            st.rerun()
+
     count = warehouse.count()
     st.metric("Total Bonds", count)
 
@@ -142,6 +171,19 @@ elif page == "Warehouse":
             if selected_peril != "All":
                 filtered = warehouse.query_by_peril(selected_peril)
                 st.dataframe(filtered, use_container_width=True)
+
+        # Delete bond
+        st.divider()
+        st.subheader("Delete a Bond")
+        del_name = st.selectbox("Select bond to delete", df["deal_name"].tolist())
+        if del_name:
+            matching = df[df["deal_name"] == del_name]
+            if len(matching) > 0:
+                del_date = str(matching.iloc[0]["issue_date"])
+                if st.button(f"Delete {del_name}"):
+                    warehouse.delete_bond(del_name, del_date)
+                    st.success(f"Deleted {del_name}")
+                    st.rerun()
     else:
         st.info("No bonds in warehouse. Upload a PDF or add manually.")
 
