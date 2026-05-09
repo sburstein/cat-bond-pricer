@@ -49,10 +49,14 @@ def fair_value_spread(
     multiple_lower = pi["obs_ci_lower"].iloc[0]
     multiple_upper = pi["obs_ci_upper"].iloc[0]
 
-    # Convert multiples back to spreads (bps)
-    predicted_spread = predicted_multiple * el_bps
-    ci_lower = multiple_lower * el_bps
-    ci_upper = multiple_upper * el_bps
+    # Convert multiples back to spreads (bps).
+    # Guard against negative spreads, which can arise mathematically when the
+    # regression predicts a negative multiple at very low EL. A spread cannot
+    # be below zero in practice (investors require non-negative compensation
+    # over the risk-free rate for taking on insurance risk).
+    predicted_spread = max(0.0, predicted_multiple * el_bps)
+    ci_lower = max(0.0, multiple_lower * el_bps)
+    ci_upper = max(0.0, multiple_upper * el_bps)
 
     return FairValueResult(
         predicted_spread=round(predicted_spread, 1),

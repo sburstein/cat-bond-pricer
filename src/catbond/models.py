@@ -86,7 +86,16 @@ class CatBond(BaseModel):
 
     @model_validator(mode="after")
     def compute_derived_flags(self) -> "CatBond":
-        """Auto-compute derived regression flags from core fields."""
+        """Auto-compute derived regression flags from core fields.
+
+        Behavior note: this validator only sets flags to True when the
+        underlying condition is met. It does NOT clear flags to False, so
+        an explicitly-passed True value is preserved. This is intentional:
+        callers can manually flag a bond as a peril_diversifier (e.g., for
+        a custom peril classification) and the validator will not override.
+        However, callers cannot pass False to suppress a flag that the
+        condition would otherwise set, the validator will set it to True.
+        """
         if self.issue_date >= date(2022, 9, 28):
             self.post_ian = True
         if self.peril in (Peril.US_HURRICANE, Peril.US_EARTHQUAKE):

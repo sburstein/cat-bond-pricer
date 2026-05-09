@@ -1,5 +1,10 @@
 # Cat Bond Pricer
 
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Tests](https://img.shields.io/badge/tests-49%20passed-brightgreen.svg)](tests/)
+[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+
 A climate finance tool that parses catastrophe bond term sheets (PDFs from the Artemis Deal Directory), extracts structured fields using Claude, stores them in DuckDB, runs an OLS regression (multiple ~ EL + peak_peril + diversifier + post_Ian), and produces a fair-value spread calculator via Streamlit.
 
 ## Setup

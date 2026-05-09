@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -10,6 +11,13 @@ import pdfplumber
 from anthropic import Anthropic
 
 from catbond.models import CatBond
+
+# Default Claude model for term-sheet extraction. Pinning the version keeps
+# extraction results reproducible. To upgrade, change this constant or pass
+# `model=...` explicitly to the extraction functions.
+DEFAULT_CLAUDE_MODEL = os.environ.get(
+    "CAT_BOND_CLAUDE_MODEL", "claude-sonnet-4-20250514"
+)
 
 # JSON schema prompt for structured extraction
 EXTRACTION_PROMPT = """You are a catastrophe bond analyst. Extract structured data from this cat bond term sheet text.
@@ -59,7 +67,7 @@ def extract_text_from_pdf(pdf_path: str | Path) -> str:
 def extract_fields_with_claude(
     text: str,
     api_key: Optional[str] = None,
-    model: str = "claude-sonnet-4-20250514",
+    model: str = DEFAULT_CLAUDE_MODEL,
 ) -> dict:
     """Send extracted PDF text to Claude for structured field extraction.
 
@@ -96,7 +104,7 @@ def extract_fields_with_claude(
 def extract_fields_from_pdf(
     pdf_path: str | Path,
     api_key: Optional[str] = None,
-    model: str = "claude-sonnet-4-20250514",
+    model: str = DEFAULT_CLAUDE_MODEL,
 ) -> CatBond:
     """Full pipeline: PDF → text → Claude extraction → validated CatBond model.
 

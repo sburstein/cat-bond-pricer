@@ -69,6 +69,9 @@ class Warehouse:
             if hasattr(data["trigger_type"], "value")
             else data["trigger_type"]
         )
+        # Note: f-string interpolation here is safe because `cols` is derived
+        # from Pydantic model field names (a fixed schema), not user input.
+        # All actual values are passed as parameterized query placeholders.
         cols = ", ".join(data.keys())
         placeholders = ", ".join(["?"] * len(data))
         self.conn.execute(
