@@ -29,7 +29,7 @@ st.caption("Term-Sheet Parser + Fair-Value Spread Calculator")
 # --- Sidebar Navigation ---
 page = st.sidebar.radio(
     "Navigate",
-    ["Upload PDF", "Warehouse", "Regression", "Calculator"],
+    ["📚 Learn", "Upload PDF", "Warehouse", "Regression", "Calculator"],
 )
 
 
@@ -43,9 +43,176 @@ warehouse = get_warehouse()
 
 
 # ============================================================
+# PAGE: Learn (concept walkthrough)
+# ============================================================
+if page == "📚 Learn":
+    st.header("Catastrophe Bonds: A Walkthrough")
+    st.caption(
+        "Use this page to learn the domain. Click through the sections in order. "
+        "Then explore the other tabs to interact with real data."
+    )
+
+    with st.expander("1. What is a catastrophe bond?", expanded=True):
+        st.markdown(
+            """
+A **catastrophe bond** (cat bond) is a high-yield debt instrument used by
+insurers, reinsurers, and (occasionally) corporations to transfer extreme
+tail risks to capital markets, typically natural catastrophe risks like
+hurricanes, earthquakes, or wildfires.
+
+**The basic deal:**
+- A **sponsor** (e.g., USAA, Allstate, Florida Citizens) needs reinsurance
+  for, say, a Cat-5 Florida hurricane.
+- The sponsor sets up a **Special Purpose Vehicle (SPV)** in Bermuda or
+  the Cayman Islands.
+- The SPV issues bonds to **institutional investors** (pension funds,
+  hedge funds, dedicated ILS funds).
+- Investors pay cash up front; the SPV holds that cash in a collateral
+  account invested in Treasuries.
+- Investors receive **coupon = risk-free rate + spread**.
+- **If no catastrophe occurs** during the bond's life (typically 3 years),
+  investors get their principal back at maturity.
+- **If a covered event occurs and triggers the bond**, the SPV pays
+  some/all of the principal to the sponsor as reinsurance recovery.
+  Investors take the loss.
+
+**Why bother?** Cat bonds let the insurance market access ~$45T of
+global capital markets, vs. ~$700B of traditional reinsurance capacity.
+For investors, cat bond returns are largely **uncorrelated** with
+equity/credit markets (a hurricane doesn't care about the S&P 500),
+which is rare and valuable.
+            """
+        )
+
+    with st.expander("2. Key terminology"):
+        st.markdown(
+            """
+| Term | Meaning |
+|------|---------|
+| **Attachment probability** | Annual probability the bond starts taking losses (e.g., 2.34%) |
+| **Exhaustion probability** | Annual probability the bond loses 100% of principal |
+| **Expected Loss (EL)** | Annual expected % of principal lost. Falls between attachment and exhaustion |
+| **Coupon spread** | Yield over the risk-free rate, in basis points (bps). 100 bps = 1.00% |
+| **Multiple** | spread / EL_bps. The market's "risk-adjusted price." Typical range: 2x to 6x |
+| **Trigger type** | How losses are determined: indemnity (sponsor's actual losses), parametric (e.g., wind speed at a buoy), industry loss (PCS index), modeled loss |
+| **Peak peril** | US Hurricane or US Earthquake — the two biggest insured catastrophe exposures globally |
+
+**Example:** A Florida hurricane bond with EL = 1.5% and spread = 600 bps
+has multiple = 600 / 150 = **4.0x**. Investors are demanding 4x the
+actuarially-fair price as compensation for tail risk, illiquidity, and
+model uncertainty.
+            """
+        )
+
+    with st.expander("3. Why model the 'multiple'? (the core idea)"):
+        st.markdown(
+            """
+**Multiple = spread / EL_bps** is the standard market metric because it
+normalizes for the riskiness of each deal. A 600 bps spread on a 1.5% EL
+bond (multiple 4x) is fundamentally different from a 600 bps spread on a
+5.0% EL bond (multiple 1.2x, almost certainly underpriced).
+
+The **regression model** here predicts the multiple as a function of:
+
+```
+multiple = β₀ + β₁·EL_bps + β₂·peak_peril + β₃·peril_diversifier + β₄·post_ian + ε
+```
+
+- **EL_bps**: market typically requires lower multiples for riskier bonds
+  (`β₁ < 0`). This is because the absolute spread compensation is large
+  in dollar terms even at low multiples.
+- **peak_peril**: Florida wind and California EQ command higher multiples
+  because they crowd out portfolio diversification (`β₂ > 0`).
+- **peril_diversifier**: Japan EQ/Typhoon, European Windstorm trade at
+  *lower* multiples because they diversify US-heavy portfolios (`β₃ < 0`).
+- **post_ian**: After Hurricane Ian (Sep 28, 2022), the entire cat bond
+  market repriced upward by 1.5-2x as capacity tightened (`β₄ > 0`).
+
+This is **hedonic pricing** applied to insurance-linked securities:
+break down each bond into its constituent risk factors and estimate the
+implicit market price for each factor.
+            """
+        )
+
+    with st.expander("4. Quick interactive: see the math"):
+        st.markdown("Adjust the parameters of a hypothetical cat bond:")
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            demo_el = st.slider("Expected Loss (%)", 0.5, 8.0, 1.5, 0.1) / 100
+        with c2:
+            demo_spread = st.slider("Coupon spread (bps)", 100, 1500, 600, 25)
+        with c3:
+            demo_peak = st.checkbox("Peak peril (US Hurricane/EQ)?", value=True)
+
+        demo_el_bps = demo_el * 10_000
+        demo_multiple = demo_spread / demo_el_bps if demo_el_bps > 0 else 0
+        st.metric("Implied Multiple", f"{demo_multiple:.2f}x")
+        if demo_multiple < 2.0:
+            st.warning("Multiple < 2.0x is unusual. The bond may be underpriced for its risk.")
+        elif demo_multiple > 6.0:
+            st.warning("Multiple > 6.0x is very high. Possibly post-event repricing or unusual structure.")
+        else:
+            st.success("Multiple is in the typical 2-6x range.")
+
+        st.caption(
+            f"Math: {demo_spread} bps ÷ {demo_el_bps:.0f} bps EL = "
+            f"**{demo_multiple:.2f}x** multiple. "
+            f"Peak peril = {'Yes' if demo_peak else 'No'}."
+        )
+
+    with st.expander("5. Hurricane Ian (Sept 28, 2022): the structural break"):
+        st.markdown(
+            """
+**Hurricane Ian** was a Cat-4 hurricane that struck southwest Florida on
+September 28, 2022, causing ~$60B of insured losses (the 2nd costliest
+US hurricane after Katrina).
+
+For the cat bond market, Ian was a watershed:
+- Multiple bonds triggered, some losing 50-100% of principal
+- Investors demanded much higher compensation post-event
+- Multiples roughly doubled across the market (2-3x → 4-6x for FL wind)
+- New issuance slowed as sponsors balked at the higher cost
+- Spreads widened even for non-FL deals (contagion effect)
+
+The `post_ian` dummy in the regression captures this structural break.
+You can test whether it's statistically significant on the Regression
+page using the 30 synthetic bonds we've loaded.
+            """
+        )
+
+    with st.expander("6. What to explore next"):
+        st.markdown(
+            """
+**Suggested walkthrough order:**
+
+1. **Warehouse** → Look at the 30 synthetic cat bonds. Sort by multiple.
+   Notice the higher multiples on post-Ian deals.
+2. **Regression** → Run the OLS. Check the coefficients. Does the sign
+   of `peak_peril` match what you'd predict? What about `peril_diversifier`?
+3. **Calculator** → Price a new bond. Try a hypothetical Florida wind bond
+   issued today (post-Ian, peak peril) with EL = 2%. What multiple does
+   the model predict?
+4. **Upload PDF** → If you have an actual Artemis term sheet PDF, upload it
+   to see the Claude-powered extraction in action. (Requires `ANTHROPIC_API_KEY`.)
+
+**Real-world context:** Cat bond outstanding is ~$45B (May 2026 estimate).
+Annual issuance has grown from $7B (2020) to ~$15B (2024-25). Major
+managers include Fermat Capital ($10B+ AUM), Twelve Capital, and Stone
+Ridge. This is one of the fastest-growing alternative asset classes.
+            """
+        )
+
+    st.divider()
+    st.caption(
+        "📖 Code lives in `src/catbond/`. Calculator math: `calculator.py`. "
+        "Regression: `regression.py`. Pydantic models: `models.py`."
+    )
+
+
+# ============================================================
 # PAGE: Upload PDF
 # ============================================================
-if page == "Upload PDF":
+elif page == "Upload PDF":
     st.header("Upload Cat Bond Term Sheet")
     st.write(
         "Upload a PDF term sheet from the Artemis Deal Directory. "
